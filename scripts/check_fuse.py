@@ -88,13 +88,24 @@ inv = torch.allclose(f1, f2, atol=1e-4)
 print(f"geometry scale-invariant (boxes x2 -> same feature): {inv}")
 assert inv
 
-# region mode (module 3): per-aspect visual region matching from local_feat
+# region mode (module 3, expert design): pose=human+object RoI, contact=intersection
+# RoI hard-gated, spatial=box geometry.
 gh = gw = 14
 lf = torch.randn(1, D, gh, gw)
 img_hw = (480, 640)
-dr = SimpleNamespace(clip_head=SimpleNamespace(n_aspect=A), fuse='mean', region=True,
-                     logit_scale_text=nn.Parameter(torch.zeros(())))
-dr._region_feats = LAIN._region_feats.__get__(dr)
+
+def make_region(fuse='mean'):
+    d = SimpleNamespace(clip_head=SimpleNamespace(n_aspect=A), fuse=fuse, region=True,
+                        logit_scale_text=nn.Parameter(torch.zeros(())))
+    d.pose_head = nn.Sequential(nn.Linear(2 * D, D), nn.GELU(), nn.Linear(D, D))
+    d.geom_enc = nn.Sequential(nn.Linear(11, 128), nn.GELU(), nn.Linear(128, D))
+    d._region_rois = LAIN._region_rois.__get__(d)
+    d._geom_feature = LAIN._geom_feature.__get__(d)
+    if fuse == 'xgate':
+        d.img_gate = nn.Sequential(nn.Linear(D, 256), nn.GELU(), nn.Linear(256, A))
+    return d
+
+dr = make_region('mean')
 outr = LAIN._fuse_logits(dr, gf, tf, boxes, x_keep, y_keep, local_feat=lf, img_hw=img_hw)
 print(f"region mode: shape={tuple(outr.shape)} finite={torch.isfinite(outr).all().item()}")
 assert tuple(outr.shape) == (P, C) and torch.isfinite(outr).all()
@@ -102,22 +113,27 @@ assert tuple(outr.shape) == (P, C) and torch.isfinite(outr).all()
 dn = SimpleNamespace(clip_head=SimpleNamespace(n_aspect=A), fuse='mean', region=False,
                      logit_scale_text=nn.Parameter(torch.zeros(())))
 outn = LAIN._fuse_logits(dn, gf, tf, boxes, x_keep, y_keep)
-diff = not torch.allclose(outr, outn, atol=1e-4)
-print(f"region != shared-global path: {diff}")
-assert diff
-# non-overlapping pair -> empty intersection -> centre-cell fallback -> finite
+assert not torch.allclose(outr, outn, atol=1e-4)
+print("region != shared-global path: True")
+# contact HARD GATE: non-overlapping pair -> intersection RoI is exactly 0
 nonov = torch.tensor([[10., 10, 50, 50], [300, 300, 350, 350]])
+hroi, oroi, croi = dr._region_rois(lf, nonov, torch.tensor([0]), torch.tensor([1]), img_hw)
+print(f"contact hard-gate (no overlap -> 0 feature): {torch.allclose(croi, torch.zeros_like(croi))}")
+assert torch.allclose(croi, torch.zeros_like(croi))
 outd2 = LAIN._fuse_logits(dr, gf[:, :1], tf, nonov, torch.tensor([0]), torch.tensor([1]),
                           local_feat=lf, img_hw=img_hw)
-print(f"non-overlap intersection fallback: finite={torch.isfinite(outd2).all().item()}")
 assert torch.isfinite(outd2).all()
-# region + xgate together
-dx = SimpleNamespace(clip_head=SimpleNamespace(n_aspect=A), fuse='xgate', region=True,
-                     logit_scale_text=nn.Parameter(torch.zeros(())))
-dx.img_gate = nn.Sequential(nn.Linear(D, 256), nn.GELU(), nn.Linear(256, A))
-dx._region_feats = LAIN._region_feats.__get__(dx)
+# region + xgate
+dx = make_region('xgate')
 outx = LAIN._fuse_logits(dx, gf, tf, boxes, x_keep, y_keep, local_feat=lf, img_hw=img_hw)
 assert tuple(outx.shape) == (P, C) and torch.isfinite(outx).all()
 print(f"region + xgate: shape={tuple(outx.shape)} finite=True")
+# gradients flow to pose_head + geom_enc (region's learnable parts)
+dg = make_region('mean')
+LAIN._fuse_logits(dg, gf, tf, boxes, x_keep, y_keep, local_feat=lf, img_hw=img_hw).sum().backward()
+gp = dg.pose_head[0].weight.grad is not None
+gge = dg.geom_enc[0].weight.grad is not None
+print(f"region grads: pose_head={gp} geom_enc={gge}")
+assert gp and gge
 
 print("ALL FUSE UNIT CHECKS PASSED")

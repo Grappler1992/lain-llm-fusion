@@ -21,11 +21,11 @@ gate로 결합하고, (2) 박스 기하 정보를 aspect와 직접 매칭한다.
 |---|---|---|
 | **1. Cross-branch 통신** | HO pair 시각 피처 `global_feat`로 3 aspect 가중치를 **이미지가 결정**(image-conditioned gate) | `--fuse xgate` |
 | **2. 기하 ↔ LLM 매칭** | h/o/union 박스 → 11-d 기하벡터 → MLP 임베딩 → **contact·spatial aspect와 매칭** 항 추가 | `--geom` |
-| **3. 관계특화 앙상블 (aspect별 다른 시각 영역)** | aspect마다 **다른 박스 영역**을 공간 피처맵(`local_feat`)에서 풀링해 각자 매칭 — **pose↔human 박스, contact↔교집합, spatial↔union 박스** (param-free) | `--region` |
+| **3. 관계특화 (aspect별 다른 시각 소스)** | aspect마다 **의미에 맞는 서로 다른 소스**를 매칭 — **pose ← human+object RoI**(맥락), **contact ← 교집합 RoI + Hard Gate**(안 겹치면 0), **spatial ← 박스 기하벡터**(좌표 관계) | `--region` |
 
-> 통찰: aspect별 logit을 따로 구한 뒤 결합하는 구조. `--region` 없으면 3 aspect가 같은
-> `global_feat`을 보고(텍스트만 분화), `--region` 켜면 **시각도 aspect별로 분화**(핵심 의도).
-> 결합 가중치는 균등(mean)이거나 이미지 조건부(xgate).
+> 통찰: `--region` 없으면 3 aspect가 같은 `global_feat`을 보고(텍스트만 분화), `--region`
+> 켜면 **시각/기하도 aspect별로 분화**(핵심 의도). 각 소스가 해당 의미와 정합:
+> 자세=고차원 RoI, 접촉=겹침영역(없으면 강한 0 신호), 공간=좌표 기하. 결합은 mean/xgate.
 
 ---
 
@@ -34,20 +34,22 @@ gate로 결합하고, (2) 박스 기하 정보를 aspect와 직접 매칭한다.
 branch4: `text = mean(3 aspect)` → `logits = global_feat · text`  (한 번)
 branch5(fuse): aspect를 분화 유지 →
 ```
-# visual feature per aspect:
+# visual SOURCE per aspect:
 #   기본       : v_a = global_feat            (3 aspect 모두 같은 시각피처)
-#   --region   : v_a = ROIpool(local_feat, region_a)   ← aspect별 다른 영역!
-#                pose=human box / contact=intersection / spatial=union box
+#   --region   : aspect별 다른 소스 ↓
+#     v_pose    = pose_head( cat(human_RoI, object_RoI) )   # 객체-맥락 자세
+#     v_contact = RoIpool(intersection)                     # 안 겹치면 0 (Hard Gate)
+#     v_spatial = geom_enc( box geometry vector )           # 좌표 관계
 logits_a = v_a · aspect_a              # a ∈ {pose, contact, spatial}, [A, P, C]
 w        = softmax(img_gate(global_feat))   # [P, A]  (xgate)  /  1/A (mean)
 logits   = Σ_a w_a · logits_a               # [P, C]
-# module 2 (--geom):
-geo      = geom_enc(boxes geometry)         # [P, D]
-logits  += geom_scale · mean_a∈{contact,spatial}( geo · aspect_a )
+# module 2 (--geom, region 아닐 때만): geom 임베딩을 contact·spatial에 가산
 ```
-- **`--region` (모듈 3, param-free)**: 버려지던 공간 피처맵 `local_feat`[1,D,14,14]에서
-  aspect별 다른 박스 영역을 평균풀링 → 각자 자기 aspect 텍스트와 매칭. 박스(xyxy 픽셀)를
-  그리드 좌표로 변환, 빈 교집합은 중심셀로 fallback(NaN 안전). 학습 파라미터 0.
+- **`--region` (모듈 3)**: 버려지던 공간 피처맵 `local_feat`[1,D,14,14]에서 RoI 평균풀링.
+  - **pose**: human RoI + object RoI를 `pose_head`로 결합 → "물체를 향한 자세" 맥락.
+  - **contact**: 교집합 RoI. **Hard Gate** — 안 겹치면(교집합 면적 0) **0 벡터** → "접촉 아님" 강신호.
+  - **spatial**: 박스 좌표 기하벡터(방향/거리/면적비, 스케일 불변) → `geom_enc`.
+  - 학습 파라미터: `pose_head`(~787K), `geom_enc`(~68K). contact/풀링은 param-free.
 - `logits = mean(global·aspect_a) = global·mean(aspect_a)` (내적 선형) → **fuse=mean은
   branch4 mean과 사실상 동치**(정규화 차이만), 깨끗한 baseline.
 - **img_gate / geom_enc 둘 다 zero-init** → 학습 시작점이 mean 앙상블과 동일(= branch4),
@@ -71,7 +73,7 @@ aspect 순서 = [pose, contact, spatial] → 기하는 contact·spatial aspect�
 | 파일 | 변경 |
 |---|---|
 | `utils/args.py` | `--fuse {none,mean,xgate}`, `--geom`, **`--region`** 추가 |
-| `models/LAIN.py` | `_geom_feature`, **`_region_feats`**, `_fuse_logits` 메서드 추가 / `compute_sim_scores`: fuse면 raw aspect 유지 + per-pair `_fuse_logits`(+`local_feat`·`img_hw` 전달) / `build_detector`: `img_gate`·`geom_enc`·`geom_scale` 생성, `detector.fuse`·`detector.region` 설정 |
+| `models/LAIN.py` | `_geom_feature`, **`_region_rois`**(human/object/교집합 RoI, contact hard-gate), `_fuse_logits`(region 시 pose=`pose_head`(h+o RoI)/contact=교집합/spatial=geom) / `compute_sim_scores`: fuse면 raw aspect 유지 + `local_feat`·`img_hw` 전달 / `build_detector`: `img_gate`·`geom_enc`·`geom_scale`·`pose_head` 생성, `detector.fuse`·`detector.region` |
 | 신규 | `scripts/check_fuse.py`(단위테스트), `scripts/check_build_branch5.py`(빌드체크), `scripts/training/run_branch5.sh` |
 
 학습 파라미터(img_gate 132K / geom_enc 68K / geom_scale 1)는 detector에 붙어 main.py
@@ -88,8 +90,9 @@ param group-2(lr_head)에 자동 포함 — main.py 수정 불필요.
 - ✅ **안정성 점검**: 퇴화 박스(영-면적/동일/전체이미지) → 출력 finite(NaN 안전),
   **기하 스케일 불변**(박스×2 → 동일 피처) 확인. geom_scale=0·img_gate zero-init →
   init 시 branch5 == mean 앙상블(안정적 출발). `--fuse none` == branch4.
-- ✅ **region(모듈3) 검증**: shape·finite, **실제로 aspect별 영역 사용**(shared-global과 다름),
-  **비겹침 pair → 빈 교집합 중심셀 fallback finite**, region+xgate 조합 OK, 빌드 시 `region=True` 확인.
+- ✅ **region(모듈3) 검증**: shape·finite, **실제로 aspect별 소스 사용**(shared-global과 다름),
+  **contact Hard Gate(비겹침 → 교집합 RoI가 정확히 0)**, region+xgate OK, **pose_head·geom_enc
+  gradient 흐름**, 빌드 시 `pose_head`(787K)·`geom_enc` 생성·trainable 확인.
 - ⏳ **GPU end-to-end 학습 스모크**: 현재 GPU 전부 사용 중(branch4 스윕+타 작업)이라 보류.
   한 레인이 비면 `bash scripts/training/run_branch5.sh 66 <gpu> xgate 1 1`로 ~5분 확인 예정.
 
@@ -120,10 +123,11 @@ bash scripts/training/run_branch5.sh 66 0 xgate 1 1   # 전부 (region+gate+geom
 
 ## 6. 모듈 3 (구현 완료) 및 향후
 
-**구현됨 (`--region`)**: aspect별로 다른 시각 영역을 뽑아(pose→human 박스, contact→교집합,
-spatial→union 박스) 각자 매칭 — 버려지던 `local_feat` 공간 피처맵을 ROI 평균풀링. param-free.
+**구현됨 (`--region`, 전문가 설계)**: aspect별 다른 소스 —
+pose=human+object RoI(`pose_head` 결합), contact=교집합 RoI(Hard Gate, 비겹침→0),
+spatial=박스 기하벡터(`geom_enc`).
 
 **향후**:
-- 영역 풀링을 평균 대신 **학습형 attention**으로 (영역 내 어디를 볼지 학습).
-- 보조 grounding loss로 "각 aspect가 자기 영역과 정렬"되도록 강제 (분화를 더 또렷하게).
-- contact 영역을 단순 교집합 대신 **학습형 접촉영역**으로.
+- pose 결합을 concat→MLP 대신 **human→object cross-attention**으로 ("물체를 향한 자세" 강화).
+- RoI 평균풀링을 **학습형 attention 풀링**으로 (영역 내 어디를 볼지 학습).
+- 보조 grounding loss로 각 aspect가 자기 소스와 정렬되도록 강제 (분화를 더 또렷하게).

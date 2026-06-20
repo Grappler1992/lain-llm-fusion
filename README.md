@@ -26,9 +26,10 @@ See [DESIGN_T123.md](DESIGN_T123.md) and [T123_DECISIONS.md](T123_DECISIONS.md).
 ### branch5 — Text↔Image fusion (architecture)
 Carries the 3 differentiated aspects to the **matching step** and fuses them with
 the per-pair visual / geometric signal:
-- `--region` — **aspect-specific visual regions** (the core idea): each aspect
-  matches its OWN region pooled from the spatial feature map — pose↔human box,
-  contact↔intersection, spatial↔union box (param-free).
+- `--region` — **aspect-specific visual sources** (the core idea): each aspect
+  matches a different, semantically-aligned source — pose ← human+object RoI
+  (object-aware pose head), contact ← intersection RoI with a **hard gate**
+  (zero when boxes don't overlap), spatial ← box-geometry vector.
 - `--fuse xgate` — **image-conditioned gate**: the HO-pair visual feature decides
   the weight of each aspect (cross-branch communication).
 - `--geom` — encode human/object/union **box geometry** and match it to the

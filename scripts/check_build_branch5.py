@@ -59,7 +59,7 @@ print(f"region (module 3)    : {getattr(lain, 'region', False)}")
 print(f"img_gate present     : {hasattr(lain, 'img_gate')}")
 print(f"geom_enc present     : {hasattr(lain, 'geom_enc')}")
 print(f"geom_scale present   : {hasattr(lain, 'geom_scale')}")
-for tag in ['img_gate', 'geom_enc', 'geom_scale']:
+for tag in ['img_gate', 'geom_enc', 'geom_scale', 'pose_head']:
     names = [n for n, p in lain.named_parameters() if tag in n and p.requires_grad]
     n_par = sum(p.numel() for n, p in lain.named_parameters() if tag in n and p.requires_grad)
     in_g2 = all(n in group2 for n in names)

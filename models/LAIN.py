@@ -206,14 +206,16 @@ class LAIN(nn.Module):
                             torch.log(ao / ah).clamp(-4, 4)], -1)  # [P,11] scale-invariant
         return self.geom_enc(feat)                                 # [P, D]
 
-    def _region_feats(self, local_feat, boxes, x_keep, y_keep, img_hw):
-        """Pool 3 aspect-specific visual regions from the spatial feature map.
+    def _region_rois(self, local_feat, boxes, x_keep, y_keep, img_hw):
+        """Pool human / object / intersection regions from the spatial feature map.
 
-        local_feat: [1, D, gh, gw] (CLIP patch features). boxes: xyxy in
-        clip-image pixels. Returns [3, P, D] = (human, intersection, union)
-        region features, i.e. pose / contact / spatial. Average-pool over the
-        grid cells inside each region; empty regions fall back to the centre
-        cell. Param-free.
+        local_feat: [1, D, gh, gw]. boxes: xyxy in clip-image pixels.
+        Returns (human_roi, object_roi, inter_roi), each [P, D]:
+          - human/object: average-pool over the region; tiny boxes fall back to
+            the centre cell (always a valid feature).
+          - intersection: HARD-GATED -- returns the ZERO vector when the boxes do
+            not overlap (a strong "no contact" signal), no fallback.
+        Param-free pooling.
         """
         D = local_feat.shape[1]; gh = local_feat.shape[2]; gw = local_feat.shape[3]
         H, W = int(img_hw[0]), int(img_hw[1])
@@ -221,9 +223,6 @@ class LAIN(nn.Module):
         bx = boxes.clone().float()
         bx[:, [0, 2]] *= gw / max(W, 1); bx[:, [1, 3]] *= gh / max(H, 1)  # -> grid coords
         h = bx[x_keep]; o = bx[y_keep]                             # [P,4]
-        hum = h
-        uni = torch.stack([torch.min(h[:, 0], o[:, 0]), torch.min(h[:, 1], o[:, 1]),
-                           torch.max(h[:, 2], o[:, 2]), torch.max(h[:, 3], o[:, 3])], -1)
         inter = torch.stack([torch.max(h[:, 0], o[:, 0]), torch.max(h[:, 1], o[:, 1]),
                              torch.min(h[:, 2], o[:, 2]), torch.min(h[:, 3], o[:, 3])], -1)
         cy = torch.arange(gh, device=lf.device).float() + 0.5
@@ -231,19 +230,20 @@ class LAIN(nn.Module):
         gyy, gxx = torch.meshgrid(cy, cx, indexing='ij')
         gxx = gxx.reshape(-1); gyy = gyy.reshape(-1)               # [gh*gw]
 
-        def pool(r):                                               # r: [P,4] grid coords
+        def pool(r, fallback):                                     # r: [P,4] grid coords
             x1 = r[:, 0:1]; y1 = r[:, 1:2]; x2 = r[:, 2:3]; y2 = r[:, 3:4]
             m = ((gxx >= x1) & (gxx < x2) & (gyy >= y1) & (gyy < y2)).to(lf.dtype)  # [P, gh*gw]
-            empty = (m.sum(1) < 0.5)
-            if empty.any():                                        # fallback: centre cell
-                ccx = (((x1 + x2) / 2).clamp(0, gw - 1)).long().squeeze(1)
-                ccy = (((y1 + y2) / 2).clamp(0, gh - 1)).long().squeeze(1)
-                ci = ccy * gw + ccx
-                m_fb = torch.zeros_like(m)
-                m_fb[torch.arange(m.shape[0], device=m.device), ci] = 1.0
-                m = torch.where(empty.unsqueeze(1), m_fb, m)
-            return (m @ lf) / m.sum(1, keepdim=True).clamp(min=1.0)  # [P, D]
-        return torch.stack([pool(hum), pool(inter), pool(uni)], 0)  # [3, P, D]
+            if fallback:                                           # human/object: centre cell
+                empty = (m.sum(1) < 0.5)
+                if empty.any():
+                    ccx = (((x1 + x2) / 2).clamp(0, gw - 1)).long().squeeze(1)
+                    ccy = (((y1 + y2) / 2).clamp(0, gh - 1)).long().squeeze(1)
+                    ci = ccy * gw + ccx
+                    m_fb = torch.zeros_like(m)
+                    m_fb[torch.arange(m.shape[0], device=m.device), ci] = 1.0
+                    m = torch.where(empty.unsqueeze(1), m_fb, m)
+            return (m @ lf) / m.sum(1, keepdim=True).clamp(min=1.0)  # no overlap -> 0 (hard gate)
+        return pool(h, True), pool(o, True), pool(inter, False)
 
     def _fuse_logits(self, global_feat, text_features, boxes, x_keep, y_keep,
                      local_feat=None, img_hw=None):
@@ -259,12 +259,20 @@ class LAIN(nn.Module):
             return (g @ text_features.T) * self.logit_scale_text.exp()
         C = text_features.shape[0] // A
         aspect = text_features.view(A, C, text_features.shape[-1])  # [A, C, D]
+        used_region = False
         if getattr(self, 'region', False) and local_feat is not None and A >= 3:
-            # module 3: each aspect matches its OWN region (pose<->human,
-            # contact<->intersection, spatial<->union); param-free.
-            rf = self._region_feats(local_feat, boxes, x_keep, y_keep, img_hw)  # [3,P,D]
-            rf = (rf / (rf.norm(dim=-1, keepdim=True) + 1e-6)).to(aspect.dtype)
-            logits_asp = torch.einsum('apd,acd->apc', rf, aspect[:3])  # [3,P,C] a<->a
+            # module 3 (differentiated visual sources, one per aspect):
+            #   pose    <- human RoI + object RoI (pose head: object-aware context)
+            #   contact <- intersection RoI, HARD-GATED to 0 when no overlap
+            #   spatial <- box geometry vector (coords/relations) -> geom_enc
+            used_region = True
+            hroi, oroi, croi = self._region_rois(local_feat, boxes, x_keep, y_keep, img_hw)
+            v_pose = self.pose_head(torch.cat([hroi, oroi], dim=-1))   # [P, D]
+            v_contact = croi                                          # [P, D] (0 if no overlap)
+            v_spatial = self._geom_feature(boxes, x_keep, y_keep)     # [P, D]
+            src = torch.stack([v_pose, v_contact, v_spatial], 0)      # [3, P, D]
+            src = (src / (src.norm(dim=-1, keepdim=True) + 1e-6)).to(aspect.dtype)
+            logits_asp = torch.einsum('apd,acd->apc', src, aspect[:3])  # [3, P, C] a<->a
         else:
             logits_asp = torch.einsum('pd,acd->apc', g, aspect)    # [A, P, C] shared global
         mode = self.fuse if getattr(self, 'fuse', 'none') in ('mean', 'xgate') else 'mean'
@@ -273,7 +281,9 @@ class LAIN(nn.Module):
             logits = (w[:, :logits_asp.shape[0]].t().unsqueeze(-1) * logits_asp).sum(0)
         else:                                                      # 'mean' ensemble
             logits = logits_asp.mean(0)                            # [P, C]
-        if getattr(self, 'geom_enc', None) is not None:           # module 2
+        # additive geometry term (module 2) -- only when NOT region (region already
+        # uses geometry as the spatial source, so don't double-count).
+        if getattr(self, 'geom_scale', None) is not None and not used_region:
             geo = self._geom_feature(boxes, x_keep, y_keep)        # [P, D]
             geo = geo / geo.norm(dim=-1, keepdim=True)
             idx = [i for i in (1, 2) if i < A]                     # contact, spatial
@@ -753,9 +763,10 @@ def build_detector(args, class_corr, object_n_verb_to_interaction, clip_model_pa
 
     # ---- branch5 fusion modules (per-pair text<->image) ----
     detector.fuse = getattr(args, 'fuse', 'none')
-    detector.region = getattr(args, 'region', False)   # module 3: per-aspect visual region (param-free)
+    detector.region = getattr(args, 'region', False)
     dev = object_embedding.device
     text_dim = clip_model.text_projection.shape[1]
+    use_region = detector.region and n_aspect > 1
     if detector.fuse == 'xgate' and n_aspect > 1:
         # module 1: IMAGE-conditioned gate. input = pair visual feature [D],
         # output = softmax weights over the n_aspect aspects. zero-init -> starts
@@ -763,12 +774,19 @@ def build_detector(args, class_corr, object_n_verb_to_interaction, clip_model_pa
         ig = nn.Sequential(nn.Linear(text_dim, 256), nn.GELU(), nn.Linear(256, n_aspect))
         nn.init.zeros_(ig[-1].weight); nn.init.zeros_(ig[-1].bias)
         detector.img_gate = ig.to(dev)
+    # geom_enc (11-d box geometry -> text dim): used by module 2 (additive --geom)
+    # AND as the SPATIAL source in region mode.
+    if (getattr(args, 'geom', False) or use_region) and n_aspect > 1:
+        detector.geom_enc = nn.Sequential(
+            nn.Linear(11, 128), nn.GELU(), nn.Linear(128, text_dim)).to(dev)
     if getattr(args, 'geom', False) and n_aspect > 1:
-        # module 2: geometry encoder (11-d box geometry -> text dim) + learnable
-        # scale on the geometry-aspect matching term (starts at 0 -> no-op init).
-        ge = nn.Sequential(nn.Linear(11, 128), nn.GELU(), nn.Linear(128, text_dim))
-        detector.geom_enc = ge.to(dev)
+        # learnable scale on the additive geometry-aspect term (0 -> no-op init).
         detector.geom_scale = nn.Parameter(torch.zeros(1, device=dev))
+    if use_region:
+        # module 3 pose head: fuse human + object RoI -> object-aware pose feature.
+        detector.pose_head = nn.Sequential(
+            nn.Linear(2 * text_dim, text_dim), nn.GELU(),
+            nn.Linear(text_dim, text_dim)).to(dev)
 
     return detector
 
