@@ -203,6 +203,10 @@ def get_args():
     #  --geom (module 2): encode h/o/union-box geometry -> embedding, match it to
     #  the contact & spatial text aspects and add to the logits.
     parser.add_argument('--geom', action='store_true')
+    #  --region (module 3): each aspect matches its OWN visual region pooled from
+    #  the spatial feature map -- pose<->human box, contact<->intersection,
+    #  spatial<->union box (param-free). Needs T3 (n_aspect=3) and --fuse mean/xgate.
+    parser.add_argument('--region', action='store_true')
 
     # miscellaneous
     parser.add_argument('--job_id', default=1985, type=int)

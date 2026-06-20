@@ -19,7 +19,7 @@ sys.argv = [
     "--epochs", "20", "--use_hotoken", "--use_prompt", "--use_exp", "--N_CTX", "36",
     "--use_insadapter", "--adapt_dim", "32", "--use_prior", "--adapter_alpha", "1.",
     "--text_variant", "T3", "--text_assets_dir", "./data/text_assets",
-    "--fuse", "xgate", "--geom", "--seed", "66",
+    "--fuse", "xgate", "--geom", "--region", "--seed", "66",
 ]
 from utils.args import get_args
 from datasets import DataFactory
@@ -55,6 +55,7 @@ group2 = [n for n, p in lain.named_parameters() if p.requires_grad and 'clip_hea
 
 print("=" * 60)
 print(f"fuse mode            : {lain.fuse}")
+print(f"region (module 3)    : {getattr(lain, 'region', False)}")
 print(f"img_gate present     : {hasattr(lain, 'img_gate')}")
 print(f"geom_enc present     : {hasattr(lain, 'geom_enc')}")
 print(f"geom_scale present   : {hasattr(lain, 'geom_scale')}")

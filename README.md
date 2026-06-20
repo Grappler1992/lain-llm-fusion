@@ -26,6 +26,9 @@ See [DESIGN_T123.md](DESIGN_T123.md) and [T123_DECISIONS.md](T123_DECISIONS.md).
 ### branch5 — Text↔Image fusion (architecture)
 Carries the 3 differentiated aspects to the **matching step** and fuses them with
 the per-pair visual / geometric signal:
+- `--region` — **aspect-specific visual regions** (the core idea): each aspect
+  matches its OWN region pooled from the spatial feature map — pose↔human box,
+  contact↔intersection, spatial↔union box (param-free).
 - `--fuse xgate` — **image-conditioned gate**: the HO-pair visual feature decides
   the weight of each aspect (cross-branch communication).
 - `--geom` — encode human/object/union **box geometry** and match it to the
@@ -81,10 +84,10 @@ conda activate lain
 # branch4 text variants (1 GPU per run): run_one.sh <T1|T2|T3> <seed> <gpu>
 bash scripts/training/run_one.sh T3 66 0
 
-# branch5 fusion: run_branch5.sh <seed> <gpu> [FUSE=xgate] [GEOM=1]
-bash scripts/training/run_branch5.sh 66 0 none  0   # = branch4 baseline
-bash scripts/training/run_branch5.sh 66 0 xgate 0   # image-conditioned gate
-bash scripts/training/run_branch5.sh 66 0 xgate 1   # + geometry
+# branch5 fusion: run_branch5.sh <seed> <gpu> [FUSE] [GEOM] [REGION]
+bash scripts/training/run_branch5.sh 66 0 none  0 0   # = branch4 baseline
+bash scripts/training/run_branch5.sh 66 0 mean  0 1   # aspect-specific regions (core)
+bash scripts/training/run_branch5.sh 66 0 xgate 1 1   # regions + gate + geometry
 ```
 
 Quick checks (no GPU needed):

@@ -87,4 +87,37 @@ f2 = d2._geom_feature(b2, x_keep, y_keep)
 inv = torch.allclose(f1, f2, atol=1e-4)
 print(f"geometry scale-invariant (boxes x2 -> same feature): {inv}")
 assert inv
+
+# region mode (module 3): per-aspect visual region matching from local_feat
+gh = gw = 14
+lf = torch.randn(1, D, gh, gw)
+img_hw = (480, 640)
+dr = SimpleNamespace(clip_head=SimpleNamespace(n_aspect=A), fuse='mean', region=True,
+                     logit_scale_text=nn.Parameter(torch.zeros(())))
+dr._region_feats = LAIN._region_feats.__get__(dr)
+outr = LAIN._fuse_logits(dr, gf, tf, boxes, x_keep, y_keep, local_feat=lf, img_hw=img_hw)
+print(f"region mode: shape={tuple(outr.shape)} finite={torch.isfinite(outr).all().item()}")
+assert tuple(outr.shape) == (P, C) and torch.isfinite(outr).all()
+# region actually uses regions (differs from shared-global mean)
+dn = SimpleNamespace(clip_head=SimpleNamespace(n_aspect=A), fuse='mean', region=False,
+                     logit_scale_text=nn.Parameter(torch.zeros(())))
+outn = LAIN._fuse_logits(dn, gf, tf, boxes, x_keep, y_keep)
+diff = not torch.allclose(outr, outn, atol=1e-4)
+print(f"region != shared-global path: {diff}")
+assert diff
+# non-overlapping pair -> empty intersection -> centre-cell fallback -> finite
+nonov = torch.tensor([[10., 10, 50, 50], [300, 300, 350, 350]])
+outd2 = LAIN._fuse_logits(dr, gf[:, :1], tf, nonov, torch.tensor([0]), torch.tensor([1]),
+                          local_feat=lf, img_hw=img_hw)
+print(f"non-overlap intersection fallback: finite={torch.isfinite(outd2).all().item()}")
+assert torch.isfinite(outd2).all()
+# region + xgate together
+dx = SimpleNamespace(clip_head=SimpleNamespace(n_aspect=A), fuse='xgate', region=True,
+                     logit_scale_text=nn.Parameter(torch.zeros(())))
+dx.img_gate = nn.Sequential(nn.Linear(D, 256), nn.GELU(), nn.Linear(256, A))
+dx._region_feats = LAIN._region_feats.__get__(dx)
+outx = LAIN._fuse_logits(dx, gf, tf, boxes, x_keep, y_keep, local_feat=lf, img_hw=img_hw)
+assert tuple(outx.shape) == (P, C) and torch.isfinite(outx).all()
+print(f"region + xgate: shape={tuple(outx.shape)} finite=True")
+
 print("ALL FUSE UNIT CHECKS PASSED")
