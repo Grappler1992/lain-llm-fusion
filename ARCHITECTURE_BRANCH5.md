@@ -119,12 +119,14 @@ return logits * logit_scale_text.exp()
 - `geom_enc`(Linear 11→128→D, ~68K) → [P,D]
 - ⚠️ 스케일 불변이라 이미지 해상도에 무관 (박스×2 → 동일 피처, 단위테스트 검증).
 
-### `_region_rois` (LAIN.py:209-246) — pose/contact 시각 소스 (param-free)
+### `_region_rois` (LAIN.py:210) — pose/contact 시각 소스 (param-free)
 - 입력: `local_feat`[1,D,gh,gw], boxes, 인덱스, `img_hw`
-- 박스 픽셀 → grid 좌표: `bx[:,[0,2]] *= gw/W; bx[:,[1,3]] *= gh/H`
-- 반환 `(human_roi, object_roi, inter_roi)` 각 [P,D], 영역 내 셀 평균풀링
-  - human/object: 셀 없으면 **중심 셀 fallback**(항상 유효 피처)
-  - intersection: **Hard Gate** — 안 겹치면(면적 0) `(0·lf)/clamp(0,min=1)=0` → **0 벡터** = "접촉 아님" 강신호. fallback 없음.
+- 풀링: **`torchvision.ops.roi_align`** (`output_size=(1,1)`, `spatial_scale=gw/W=14/224`,
+  `aligned=True`) — LAIN 자신의 박스 풀링([adapters.py:104](models/adapters.py#L104))과 **동일 convention**.
+  (이전 hard-cell 평균풀링 → roi_align bilinear로 교체, LAIN 충실도 ↑)
+- 반환 `(human_roi, object_roi, inter_roi)` 각 [P,D]
+  - human/object: roi_align (bilinear, sub-cell; 중심셀 fallback 불필요)
+  - intersection: **Hard Gate** — 안 겹치면 교집합 박스 음수 면적 → `valid=0` 곱 → **0 벡터** = "접촉 아님" 강신호.
 
 ### `pose_head` (LAIN.py:787-789) — 모듈3 학습부
 - `Linear(2D→D) → GELU → Linear(D→D)` (~787K). human+object RoI 결합.

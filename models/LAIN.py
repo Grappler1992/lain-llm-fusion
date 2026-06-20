@@ -16,6 +16,7 @@ import torch.distributed as dist
 from torch import Tensor
 from typing import Optional, List
 from torchvision.ops.boxes import batched_nms, box_iou
+from torchvision.ops import roi_align
 
 import numpy as np
 import wandb
@@ -207,43 +208,44 @@ class LAIN(nn.Module):
         return self.geom_enc(feat)                                 # [P, D]
 
     def _region_rois(self, local_feat, boxes, x_keep, y_keep, img_hw):
-        """Pool human / object / intersection regions from the spatial feature map.
+        """RoI-align human / object / intersection regions from the patch map.
 
-        local_feat: [1, D, gh, gw]. boxes: xyxy in clip-image pixels.
+        local_feat: [1, D, gh, gw] -- the SAME final CLIP-joint-space output that
+        LAIN matches against text, but the patch tokens (clip.py:328) instead of
+        the HO token. boxes: xyxy in clip-image pixels [0, 224].
+
+        Pooling uses torchvision `roi_align` with LAIN's OWN convention
+        (spatial_scale = grid/img, aligned=True; see adapters.py:104), so each
+        region feature is extracted exactly the way LAIN extracts box features --
+        the only thing new is WHICH region each aspect reads. This keeps the
+        mechanism LAIN-faithful and isolates the contribution of the idea.
+
         Returns (human_roi, object_roi, inter_roi), each [P, D]:
-          - human/object: average-pool over the region; tiny boxes fall back to
-            the centre cell (always a valid feature).
-          - intersection: HARD-GATED -- returns the ZERO vector when the boxes do
-            not overlap (a strong "no contact" signal), no fallback.
+          - human/object: roi_align over the box (bilinear, sub-cell precise; no
+            centre-cell fallback needed).
+          - intersection: HARD-GATED -- the ZERO vector when the boxes do not
+            overlap (a strong "no contact" signal).
         Param-free pooling.
         """
-        D = local_feat.shape[1]; gh = local_feat.shape[2]; gw = local_feat.shape[3]
+        gh = local_feat.shape[2]; gw = local_feat.shape[3]
         H, W = int(img_hw[0]), int(img_hw[1])
-        lf = local_feat[0].reshape(D, gh * gw).t()                 # [gh*gw, D]
-        bx = boxes.clone().float()
-        bx[:, [0, 2]] *= gw / max(W, 1); bx[:, [1, 3]] *= gh / max(H, 1)  # -> grid coords
-        h = bx[x_keep]; o = bx[y_keep]                             # [P,4]
+        scale = gw / max(W, 1)                                     # = gh/H (square 224 -> 14/224)
+        feat = local_feat.contiguous()                            # [1, D, gh, gw]
+        h = boxes[x_keep].float(); o = boxes[y_keep].float()      # [P,4] xyxy px
+
+        def roi(b):                                               # b: [P,4] xyxy px -> [P, D]
+            return roi_align(feat, [b.to(feat.dtype)], output_size=(1, 1),
+                             spatial_scale=scale, aligned=True).flatten(1)
+        human_roi = roi(h); object_roi = roi(o)
+        # intersection box + HARD GATE (zero feature when h, o do not overlap)
         inter = torch.stack([torch.max(h[:, 0], o[:, 0]), torch.max(h[:, 1], o[:, 1]),
                              torch.min(h[:, 2], o[:, 2]), torch.min(h[:, 3], o[:, 3])], -1)
-        cy = torch.arange(gh, device=lf.device).float() + 0.5
-        cx = torch.arange(gw, device=lf.device).float() + 0.5
-        gyy, gxx = torch.meshgrid(cy, cx, indexing='ij')
-        gxx = gxx.reshape(-1); gyy = gyy.reshape(-1)               # [gh*gw]
-
-        def pool(r, fallback):                                     # r: [P,4] grid coords
-            x1 = r[:, 0:1]; y1 = r[:, 1:2]; x2 = r[:, 2:3]; y2 = r[:, 3:4]
-            m = ((gxx >= x1) & (gxx < x2) & (gyy >= y1) & (gyy < y2)).to(lf.dtype)  # [P, gh*gw]
-            if fallback:                                           # human/object: centre cell
-                empty = (m.sum(1) < 0.5)
-                if empty.any():
-                    ccx = (((x1 + x2) / 2).clamp(0, gw - 1)).long().squeeze(1)
-                    ccy = (((y1 + y2) / 2).clamp(0, gh - 1)).long().squeeze(1)
-                    ci = ccy * gw + ccx
-                    m_fb = torch.zeros_like(m)
-                    m_fb[torch.arange(m.shape[0], device=m.device), ci] = 1.0
-                    m = torch.where(empty.unsqueeze(1), m_fb, m)
-            return (m @ lf) / m.sum(1, keepdim=True).clamp(min=1.0)  # no overlap -> 0 (hard gate)
-        return pool(h, True), pool(o, True), pool(inter, False)
+        valid = ((inter[:, 2] > inter[:, 0]) & (inter[:, 3] > inter[:, 1])).to(feat.dtype)  # [P]
+        inter_safe = inter.clone()                               # keep roi_align well-posed
+        inter_safe[:, 2] = torch.maximum(inter_safe[:, 2], inter_safe[:, 0] + 1e-3)
+        inter_safe[:, 3] = torch.maximum(inter_safe[:, 3], inter_safe[:, 1] + 1e-3)
+        inter_roi = roi(inter_safe) * valid.unsqueeze(-1)        # 0 when no overlap (hard gate)
+        return human_roi, object_roi, inter_roi
 
     def _fuse_logits(self, global_feat, text_features, boxes, x_keep, y_keep,
                      local_feat=None, img_hw=None):

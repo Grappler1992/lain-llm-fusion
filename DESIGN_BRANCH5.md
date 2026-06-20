@@ -45,7 +45,8 @@ w        = softmax(img_gate(global_feat))   # [P, A]  (xgate)  /  1/A (mean)
 logits   = Σ_a w_a · logits_a               # [P, C]
 # module 2 (--geom, region 아닐 때만): geom 임베딩을 contact·spatial에 가산
 ```
-- **`--region` (모듈 3)**: 버려지던 공간 피처맵 `local_feat`[1,D,14,14]에서 RoI 평균풀링.
+- **`--region` (모듈 3)**: 버려지던 공간 피처맵 `local_feat`[1,D,14,14]에서 RoI 풀링
+  (LAIN과 동일한 `roi_align`, spatial_scale=14/224, aligned=True — adapters.py:104 convention).
   - **pose**: human RoI + object RoI를 `pose_head`로 결합 → "물체를 향한 자세" 맥락.
   - **contact**: 교집합 RoI. **Hard Gate** — 안 겹치면(교집합 면적 0) **0 벡터** → "접촉 아님" 강신호.
   - **spatial**: 박스 좌표 기하벡터(방향/거리/면적비, 스케일 불변) → `geom_enc`.
