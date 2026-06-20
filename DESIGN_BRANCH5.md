@@ -47,8 +47,14 @@ logits  += geom_scale · mean_a∈{contact,spatial}( geo · aspect_a )
 - 모든 변경은 **매칭 직전**에서만 일어남: DETR·CLIP 이미지 인코더·HO 토큰·loss 등 **LAIN
   내부 경로는 그대로**. `--fuse none`이면 branch4와 100% 동일.
 
-기하벡터(11-d): 중심 offset(dx,dy), 거리, h/o 크기, union 크기, IoU, log 스케일비.
-aspect 순서 = [pose, contact, spatial] → 기하는 contact(IoU 등)·spatial(offset)에 매칭.
+기하벡터(11-d, **스케일 불변**): `props['boxes']`는 DETR PostProcess 출력이라
+**xyxy 절대 픽셀**이므로, 이미지 크기 의존을 없애려고 상대 피처만 사용 —
+human-크기 정규화 offset(dx,dy)·거리, log 크기비(ow/hw, oh/hh), log 종횡비(h, o),
+IoU, overlap 비율(inter/ah, inter/ao), log 면적비. 모두 clamp로 finite 보장.
+aspect 순서 = [pose, contact, spatial] → 기하는 contact·spatial aspect에 매칭.
+
+> ⚠️ 수정 이력: 초기 구현은 박스를 정규화 cxcywh로 **오인**(실제는 xyxy 픽셀)했고
+> 이미지 크기에 의존했음 → xyxy 해석 + 스케일 불변 상대 피처로 교정. (안정성 점검에서 발견)
 
 ---
 
@@ -71,6 +77,9 @@ param group-2(lr_head)에 자동 포함 — main.py 수정 불필요.
   **xgate zero-init == mean 앙상블**, A=1 fallback, **img_gate·geom gradient 흐름** 확인.
 - ✅ **빌드 체크**(`check_build_branch5.py`, CPU): T3+xgate+geom 빌드, 세 모듈 생성·trainable·
   optimizer group-2 포함 확인.
+- ✅ **안정성 점검**: 퇴화 박스(영-면적/동일/전체이미지) → 출력 finite(NaN 안전),
+  **기하 스케일 불변**(박스×2 → 동일 피처) 확인. geom_scale=0·img_gate zero-init →
+  init 시 branch5 == mean 앙상블(안정적 출발). `--fuse none` == branch4.
 - ⏳ **GPU end-to-end 학습 스모크**: 현재 GPU 전부 사용 중(branch4 스윕+타 작업)이라 보류.
   한 레인이 비면 `bash scripts/training/run_branch5.sh 66 <gpu> xgate 1`로 ~5분 확인 예정.
 

@@ -30,7 +30,9 @@ def make(fuse, geom):
 
 gf = torch.randn(1, P, D); gf = gf / gf.norm(dim=-1, keepdim=True)
 tf = torch.randn(A * C, D); tf = tf / tf.norm(dim=-1, keepdim=True)
-boxes = torch.rand(nb, 4)                                       # cxcywh in [0,1]
+# valid xyxy boxes in ~640x480 px (DETR PostProcess format: x2>x1, y2>y1)
+x1 = torch.rand(nb) * 400; y1 = torch.rand(nb) * 300
+boxes = torch.stack([x1, y1, x1 + torch.rand(nb) * 200 + 10, y1 + torch.rand(nb) * 150 + 10], -1)
 x_keep = torch.tensor([0, 0, 1, 1])                            # P humans
 y_keep = torch.tensor([2, 3, 4, 5])                            # P objects
 
@@ -65,4 +67,24 @@ g_img = d.img_gate[0].weight.grad is not None
 g_geo = d.geom_scale.grad is not None and d.geom_enc[0].weight.grad is not None
 print(f"grad img_gate={g_img}  grad geom={g_geo}")
 assert g_img and g_geo
+
+# degenerate boxes (zero-area, point, identical h==o, full-image) -> stays finite
+deg = torch.tensor([[0., 0., 0., 0.], [10, 10, 10, 10], [5, 5, 8, 8],
+                    [100, 100, 200, 200], [100, 100, 200, 200], [0, 0, 640, 480]])
+d = make('xgate', True)
+outd = LAIN._fuse_logits(d, gf, tf, deg, x_keep, y_keep)
+fin = torch.isfinite(outd).all().item()
+print(f"degenerate boxes (zero-area/identical/full): finite={fin}")
+assert fin
+
+# geometry features are scale-invariant: 2x-scaled boxes give identical geom output
+import copy
+d2 = make('mean', True)
+torch.manual_seed(0); [p.data.normal_() for p in d2.geom_enc.parameters()]
+b1 = boxes.clone(); b2 = boxes.clone() * 2.0          # same layout, double resolution
+f1 = d2._geom_feature(b1, x_keep, y_keep)
+f2 = d2._geom_feature(b2, x_keep, y_keep)
+inv = torch.allclose(f1, f2, atol=1e-4)
+print(f"geometry scale-invariant (boxes x2 -> same feature): {inv}")
+assert inv
 print("ALL FUSE UNIT CHECKS PASSED")

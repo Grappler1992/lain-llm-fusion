@@ -172,30 +172,38 @@ class LAIN(nn.Module):
         return combined / combined.norm(dim=-1, keepdim=True)
 
     def _geom_feature(self, boxes, x_keep, y_keep):
-        """Per-pair geometry embedding from human/object boxes (module 2).
+        """Per-pair geometry embedding (module 2).
 
-        boxes are normalised cxcywh. Builds an 11-d geometry vector
-        (center offset, distance, h/o sizes, union size, IoU, log scale ratio)
-        and maps it to the text dim with self.geom_enc.
+        boxes are xyxy in ABSOLUTE pixels (DETR PostProcess output). All 11
+        features below are SCALE-INVARIANT (human-size-normalised offsets, log
+        size/aspect ratios, IoU, overlap fractions) so they do not depend on the
+        image resolution. Clamps keep everything finite for degenerate boxes.
         """
-        h = boxes[x_keep]; o = boxes[y_keep]                       # [P,4] cxcywh
-        dx = o[:, 0] - h[:, 0]; dy = o[:, 1] - h[:, 1]
-        dist = torch.sqrt(dx * dx + dy * dy + 1e-8)
+        eps = 1e-6
+        h = boxes[x_keep]; o = boxes[y_keep]                       # [P,4] xyxy px
 
-        def to_xyxy(b):
-            return torch.stack([b[:, 0] - b[:, 2] / 2, b[:, 1] - b[:, 3] / 2,
-                                b[:, 0] + b[:, 2] / 2, b[:, 1] + b[:, 3] / 2], -1)
-        hb = to_xyxy(h); ob = to_xyxy(o)
-        ux1 = torch.min(hb[:, 0], ob[:, 0]); uy1 = torch.min(hb[:, 1], ob[:, 1])
-        ux2 = torch.max(hb[:, 2], ob[:, 2]); uy2 = torch.max(hb[:, 3], ob[:, 3])
-        uw = (ux2 - ux1).clamp(min=1e-6); uh = (uy2 - uy1).clamp(min=1e-6)
-        ix1 = torch.max(hb[:, 0], ob[:, 0]); iy1 = torch.max(hb[:, 1], ob[:, 1])
-        ix2 = torch.min(hb[:, 2], ob[:, 2]); iy2 = torch.min(hb[:, 3], ob[:, 3])
+        def cwh(b):
+            w = (b[:, 2] - b[:, 0]).clamp(min=eps)
+            ht = (b[:, 3] - b[:, 1]).clamp(min=eps)
+            cx = (b[:, 0] + b[:, 2]) / 2; cy = (b[:, 1] + b[:, 3]) / 2
+            return cx, cy, w, ht
+        hcx, hcy, hw, hh = cwh(h); ocx, ocy, ow, oh = cwh(o)
+
+        dx = ((ocx - hcx) / hw).clamp(-8, 8)                       # offset in human-size units
+        dy = ((ocy - hcy) / hh).clamp(-8, 8)
+        dist = torch.sqrt(dx * dx + dy * dy + 1e-8)
+        lwr = torch.log(ow / hw).clamp(-4, 4)                      # log size ratios
+        lhr = torch.log(oh / hh).clamp(-4, 4)
+        har = torch.log(hw / hh).clamp(-4, 4)                      # aspect ratios
+        oar = torch.log(ow / oh).clamp(-4, 4)
+        ix1 = torch.max(h[:, 0], o[:, 0]); iy1 = torch.max(h[:, 1], o[:, 1])
+        ix2 = torch.min(h[:, 2], o[:, 2]); iy2 = torch.min(h[:, 3], o[:, 3])
         inter = (ix2 - ix1).clamp(min=0) * (iy2 - iy1).clamp(min=0)
-        ah = (h[:, 2] * h[:, 3]).clamp(min=1e-6); ao = (o[:, 2] * o[:, 3]).clamp(min=1e-6)
-        iou = inter / (ah + ao - inter + 1e-6)
-        feat = torch.stack([dx, dy, dist, h[:, 2], h[:, 3], o[:, 2], o[:, 3],
-                            uw, uh, iou, torch.log(ao / ah)], -1)  # [P,11]
+        ah = hw * hh; ao = ow * oh
+        iou = inter / (ah + ao - inter + eps)
+        feat = torch.stack([dx, dy, dist, lwr, lhr, har, oar, iou,
+                            inter / (ah + eps), inter / (ao + eps),
+                            torch.log(ao / ah).clamp(-4, 4)], -1)  # [P,11] scale-invariant
         return self.geom_enc(feat)                                 # [P, D]
 
     def _fuse_logits(self, global_feat, text_features, boxes, x_keep, y_keep):
