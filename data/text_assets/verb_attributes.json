@@ -1,0 +1,587 @@
+{
+  "adjust": {
+    "pose": "hands raised, fingers working",
+    "contact": "fingertips grip and turn it",
+    "spatial": "person in front of the object"
+  },
+  "assemble": {
+    "pose": "leaning over, hands working",
+    "contact": "both hands fitting parts",
+    "spatial": "object within arm's reach"
+  },
+  "block": {
+    "pose": "braced, arm extended outward",
+    "contact": "arm or body presses the object",
+    "spatial": "person between object and target"
+  },
+  "blow": {
+    "pose": "lips pursed, leaning toward",
+    "contact": "mouth near or on the object",
+    "spatial": "face close to the object"
+  },
+  "board": {
+    "pose": "stepping up, leg raised",
+    "contact": "hands and feet on the object's entry",
+    "spatial": "person moving onto the object"
+  },
+  "break": {
+    "pose": "forceful, arms straining",
+    "contact": "hands grip and snap it",
+    "spatial": "object held in front"
+  },
+  "brush with": {
+    "pose": "hand sweeping back and forth",
+    "contact": "tool's bristles touch a surface",
+    "spatial": "object applied to a surface"
+  },
+  "buy": {
+    "pose": "standing, hand extended",
+    "contact": "hand holds or exchanges the object",
+    "spatial": "object passed between person and seller"
+  },
+  "carry": {
+    "pose": "upright, supporting weight",
+    "contact": "arms or hands hold the object",
+    "spatial": "object held against or beside the body"
+  },
+  "catch": {
+    "pose": "arms reaching, hands open",
+    "contact": "hands close around the object",
+    "spatial": "object arriving toward the person"
+  },
+  "chase": {
+    "pose": "running, body leaning forward",
+    "contact": "little contact, pursuing",
+    "spatial": "person behind the moving object"
+  },
+  "check": {
+    "pose": "leaning in, gaze focused",
+    "contact": "hands inspect or hold the object",
+    "spatial": "object in front, at close range"
+  },
+  "clean": {
+    "pose": "bent over, arm wiping",
+    "contact": "hand or cloth rubs the object",
+    "spatial": "person over or beside the object"
+  },
+  "control": {
+    "pose": "hands on controls, attentive",
+    "contact": "hands grip the object's controls",
+    "spatial": "person operating the object"
+  },
+  "cook": {
+    "pose": "standing over, attentive",
+    "contact": "hands and utensils handle the object",
+    "spatial": "object on a surface before the person"
+  },
+  "cut": {
+    "pose": "arm drawing across, focused",
+    "contact": "blade edge presses into the object",
+    "spatial": "object held steady in front"
+  },
+  "cut with": {
+    "pose": "hand guiding a tool",
+    "contact": "held tool's edge meets a surface",
+    "spatial": "tool in hand applied to a target"
+  },
+  "direct": {
+    "pose": "arm extended, pointing",
+    "contact": "little contact, gesturing toward",
+    "spatial": "person facing the object at a distance"
+  },
+  "drag": {
+    "pose": "leaning back, pulling hard",
+    "contact": "hands grip and haul the object",
+    "spatial": "object trailing behind the person"
+  },
+  "dribble": {
+    "pose": "crouched, hand tapping down",
+    "contact": "hand bounces it",
+    "spatial": "object below the hand"
+  },
+  "drink with": {
+    "pose": "head tilted, hand raised",
+    "contact": "lips and hand on the object",
+    "spatial": "object lifted to the mouth"
+  },
+  "drive": {
+    "pose": "seated, hands on wheel",
+    "contact": "hands and feet on the controls",
+    "spatial": "person inside the object"
+  },
+  "dry": {
+    "pose": "hands rubbing with a cloth",
+    "contact": "cloth presses against the object",
+    "spatial": "object held or in front of the person"
+  },
+  "eat": {
+    "pose": "head lowered, hand to mouth",
+    "contact": "hand and mouth on the object",
+    "spatial": "object brought to the face"
+  },
+  "eat at": {
+    "pose": "seated, facing a surface",
+    "contact": "forearms on surface, food to mouth",
+    "spatial": "person at a table"
+  },
+  "exit": {
+    "pose": "stepping down and out",
+    "contact": "hands and feet on the object's opening",
+    "spatial": "person moving out of the object"
+  },
+  "feed": {
+    "pose": "arm extended, offering",
+    "contact": "hand presents the object to a mouth",
+    "spatial": "object held out toward a recipient"
+  },
+  "fill": {
+    "pose": "leaning over, pouring or loading",
+    "contact": "hands guide contents into the object",
+    "spatial": "object held below the source"
+  },
+  "flip": {
+    "pose": "wrist snapping, arm turning",
+    "contact": "hand flips the object over",
+    "spatial": "object in front, mid-turn"
+  },
+  "flush": {
+    "pose": "reaching, hand pressing down",
+    "contact": "hand presses a lever on the object",
+    "spatial": "person beside the object"
+  },
+  "fly": {
+    "pose": "seated, hands on controls",
+    "contact": "hands grip the flight controls",
+    "spatial": "person inside the airborne object"
+  },
+  "greet": {
+    "pose": "arm raised or reaching",
+    "contact": "hand touches in greeting",
+    "spatial": "person facing the object closely"
+  },
+  "grind": {
+    "pose": "bent over, pressing down",
+    "contact": "object pressed against a wheel",
+    "spatial": "object held to a grinding surface"
+  },
+  "groom": {
+    "pose": "leaning in, hand stroking",
+    "contact": "hand or brush moves over a surface",
+    "spatial": "person close over the object"
+  },
+  "herd": {
+    "pose": "arms wide, moving forward",
+    "contact": "little contact, guiding",
+    "spatial": "person behind or beside the group"
+  },
+  "hit": {
+    "pose": "arm swinging forcefully",
+    "contact": "hand or tool strikes the object",
+    "spatial": "object in front, at strike range"
+  },
+  "hold": {
+    "pose": "hands closed, steady",
+    "contact": "hands grasp the object firmly",
+    "spatial": "object in the hands before the body"
+  },
+  "hop on": {
+    "pose": "leg swinging up, mounting",
+    "contact": "hands and legs grip the object",
+    "spatial": "person climbing onto the object"
+  },
+  "hose": {
+    "pose": "standing, directing a stream",
+    "contact": "hand grips a hose",
+    "spatial": "object sprayed from afar"
+  },
+  "hug": {
+    "pose": "arms wrapped around",
+    "contact": "arms and chest press the object",
+    "spatial": "object held against the body"
+  },
+  "hunt": {
+    "pose": "crouched, stalking quietly",
+    "contact": "pursuing with a tool",
+    "spatial": "person far from the target"
+  },
+  "inspect": {
+    "pose": "leaning close, gaze fixed",
+    "contact": "hands turn and hold the object",
+    "spatial": "object held up before the eyes"
+  },
+  "install": {
+    "pose": "reaching, fitting in place",
+    "contact": "hands position and secure the object",
+    "spatial": "object placed into a fixture"
+  },
+  "jump": {
+    "pose": "airborne, knees bent",
+    "contact": "brief or no contact mid-air",
+    "spatial": "person above the object"
+  },
+  "kick": {
+    "pose": "leg swung forward",
+    "contact": "foot strikes the object",
+    "spatial": "object in front, at foot level"
+  },
+  "kiss": {
+    "pose": "head leaning in",
+    "contact": "lips touch the object",
+    "spatial": "face pressed to the object"
+  },
+  "lasso": {
+    "pose": "whirling a rope overhead",
+    "contact": "rope loops the target",
+    "spatial": "object thrown toward a target"
+  },
+  "launch": {
+    "pose": "arm thrusting forward",
+    "contact": "hands release the object outward",
+    "spatial": "object propelled away from the person"
+  },
+  "lick": {
+    "pose": "head leaning, tongue out",
+    "contact": "tongue touches the object",
+    "spatial": "face close to the object"
+  },
+  "lie on": {
+    "pose": "reclining, body horizontal",
+    "contact": "back or side rests on the object",
+    "spatial": "person lying atop the object"
+  },
+  "lift": {
+    "pose": "knees bent, straining up",
+    "contact": "hands grip and raise it",
+    "spatial": "object rising in front"
+  },
+  "light": {
+    "pose": "hand bringing a flame close",
+    "contact": "fingers and flame meet the object",
+    "spatial": "object held near the ignition"
+  },
+  "load": {
+    "pose": "bent, hoisting and placing",
+    "contact": "hands carry items into the object",
+    "spatial": "object filled from beside the person"
+  },
+  "lose": {
+    "pose": "reaching after, off-balance",
+    "contact": "grip slipping from the object",
+    "spatial": "object moving away from the hand"
+  },
+  "make": {
+    "pose": "hands shaping, focused",
+    "contact": "both hands work the object",
+    "spatial": "object on a surface before the person"
+  },
+  "milk": {
+    "pose": "seated, hands working below",
+    "contact": "hands squeeze beneath the object",
+    "spatial": "person beside and under the object"
+  },
+  "move": {
+    "pose": "leaning, pushing or carrying",
+    "contact": "hands shift the object's position",
+    "spatial": "object displaced beside the person"
+  },
+  "no interaction": {
+    "pose": "standing neutrally",
+    "contact": "no physical contact",
+    "spatial": "person near the object, unengaged"
+  },
+  "open": {
+    "pose": "hand pulling or lifting",
+    "contact": "hand grips and parts the object",
+    "spatial": "object in front of the person"
+  },
+  "operate": {
+    "pose": "attentive, hands on controls",
+    "contact": "hands work the object's controls",
+    "spatial": "person at the object's interface"
+  },
+  "pack": {
+    "pose": "bent over, arranging items",
+    "contact": "hands place things into the object",
+    "spatial": "object held open before the person"
+  },
+  "paint": {
+    "pose": "arm sweeping with a brush",
+    "contact": "brush bristles stroke a surface",
+    "spatial": "object in hand applied to a surface"
+  },
+  "park": {
+    "pose": "seated, steering into place",
+    "contact": "hands and feet on the controls",
+    "spatial": "person inside the halting object"
+  },
+  "pay": {
+    "pose": "hand extending payment",
+    "contact": "hand passes over the object",
+    "spatial": "object exchanged between hands"
+  },
+  "peel": {
+    "pose": "hands working, thumbs pressing",
+    "contact": "fingers strip the object's skin",
+    "spatial": "object held close in both hands"
+  },
+  "pet": {
+    "pose": "hand reaching, stroking",
+    "contact": "palm glides over the object",
+    "spatial": "person beside the object"
+  },
+  "pick": {
+    "pose": "fingers reaching, selecting",
+    "contact": "fingertips pluck at the object",
+    "spatial": "object within finger's reach"
+  },
+  "pick up": {
+    "pose": "bending down, hand lowering",
+    "contact": "hand grasps and raises the object",
+    "spatial": "object lifted from below"
+  },
+  "point": {
+    "pose": "arm extended, finger out",
+    "contact": "little contact, indicating",
+    "spatial": "person aimed toward the object"
+  },
+  "pour": {
+    "pose": "arm tipping a container",
+    "contact": "hand tilts the object to spill",
+    "spatial": "object held above a target"
+  },
+  "pull": {
+    "pose": "leaning back, arms drawing in",
+    "contact": "hands grip and draw the object",
+    "spatial": "object moving toward the person"
+  },
+  "push": {
+    "pose": "leaning forward, arms extended",
+    "contact": "hands press against the object",
+    "spatial": "object moving away from the person"
+  },
+  "race": {
+    "pose": "crouched, straining forward",
+    "contact": "hands and body on the vehicle",
+    "spatial": "person on or in the speeding object"
+  },
+  "read": {
+    "pose": "head down, gaze scanning",
+    "contact": "hands hold the object open",
+    "spatial": "object held before the eyes"
+  },
+  "release": {
+    "pose": "hand opening outward",
+    "contact": "fingers let go of the object",
+    "spatial": "object moving free of the hand"
+  },
+  "repair": {
+    "pose": "bent close, hands working",
+    "contact": "hands and tools work the object",
+    "spatial": "object in front of the person"
+  },
+  "ride": {
+    "pose": "seated astride, upright",
+    "contact": "legs grip, hands hold the object",
+    "spatial": "person mounted on top of the object"
+  },
+  "row": {
+    "pose": "seated, arms pulling back",
+    "contact": "hands grip and work the oars",
+    "spatial": "person seated in the object"
+  },
+  "run": {
+    "pose": "legs striding, body forward",
+    "contact": "feet push off near the object",
+    "spatial": "person moving alongside the object"
+  },
+  "sail": {
+    "pose": "standing or seated, steering",
+    "contact": "hands on lines or tiller",
+    "spatial": "person aboard the object"
+  },
+  "scratch": {
+    "pose": "fingers raking a surface",
+    "contact": "nails drag across the object",
+    "spatial": "hand on the object's surface"
+  },
+  "serve": {
+    "pose": "arm extended, presenting",
+    "contact": "hand carries and offers the object",
+    "spatial": "object held out toward a recipient"
+  },
+  "set": {
+    "pose": "reaching, placing carefully",
+    "contact": "hands lay the object down",
+    "spatial": "object set onto a surface"
+  },
+  "shear": {
+    "pose": "bent over, hands clipping",
+    "contact": "blades cut close to a surface",
+    "spatial": "object held under the tool"
+  },
+  "sign": {
+    "pose": "hand writing, head bent",
+    "contact": "pen tip presses the object",
+    "spatial": "object flat before the person"
+  },
+  "sip": {
+    "pose": "head tilted, lips to rim",
+    "contact": "lips and hand on it",
+    "spatial": "object lifted to the mouth"
+  },
+  "sit at": {
+    "pose": "seated, facing a surface",
+    "contact": "legs under, forearms on a surface",
+    "spatial": "person seated at the object"
+  },
+  "sit on": {
+    "pose": "seated, weight settled down",
+    "contact": "hips and thighs rest on the object",
+    "spatial": "person seated atop the object"
+  },
+  "slide": {
+    "pose": "body gliding, low stance",
+    "contact": "body or object slips along a surface",
+    "spatial": "object moving across a surface"
+  },
+  "smell": {
+    "pose": "head leaning in, inhaling",
+    "contact": "nose close to the object",
+    "spatial": "face near the object"
+  },
+  "spin": {
+    "pose": "wrist or body rotating",
+    "contact": "hand turns the object around",
+    "spatial": "object rotating in front"
+  },
+  "squeeze": {
+    "pose": "hands clenching inward",
+    "contact": "fingers press hard on the object",
+    "spatial": "object gripped between the hands"
+  },
+  "stab": {
+    "pose": "arm thrusting downward",
+    "contact": "point of a tool pierces the object",
+    "spatial": "object struck in front of the body"
+  },
+  "stand on": {
+    "pose": "upright, feet planted",
+    "contact": "soles of the feet on the object",
+    "spatial": "person standing atop the object"
+  },
+  "stand under": {
+    "pose": "upright, head below",
+    "contact": "little contact, sheltered",
+    "spatial": "person beneath the object"
+  },
+  "stick": {
+    "pose": "hand pressing, holding in place",
+    "contact": "hand presses the object onto a surface",
+    "spatial": "object affixed before the person"
+  },
+  "stir": {
+    "pose": "hand circling a utensil",
+    "contact": "utensil moves through the object",
+    "spatial": "object in a container before the person"
+  },
+  "stop at": {
+    "pose": "seated, halting motion",
+    "contact": "hands and feet on the controls",
+    "spatial": "person in the object beside a marker"
+  },
+  "straddle": {
+    "pose": "legs spread over, astride",
+    "contact": "inner legs grip the object",
+    "spatial": "person mounted across the object"
+  },
+  "swing": {
+    "pose": "arms arcing, body twisting",
+    "contact": "hands grip and sweep the object",
+    "spatial": "object arcing beside the person"
+  },
+  "tag": {
+    "pose": "arm reaching out to touch",
+    "contact": "hand taps the object",
+    "spatial": "person beside the moving object"
+  },
+  "talk on": {
+    "pose": "head tilted, hand to ear",
+    "contact": "hand holds it to the head",
+    "spatial": "object pressed to the ear"
+  },
+  "teach": {
+    "pose": "gesturing, facing forward",
+    "contact": "hands present or point at the object",
+    "spatial": "person before the object and learners"
+  },
+  "text on": {
+    "pose": "head down, thumbs tapping",
+    "contact": "fingers tap the object's surface",
+    "spatial": "object held in the hands"
+  },
+  "throw": {
+    "pose": "arm cocked then released",
+    "contact": "hand propels the object forward",
+    "spatial": "object leaving the hand outward"
+  },
+  "tie": {
+    "pose": "fingers looping and knotting",
+    "contact": "hands bind cords on the object",
+    "spatial": "object held close in both hands"
+  },
+  "toast": {
+    "pose": "arm raised, object lifted",
+    "contact": "hand holds the object up",
+    "spatial": "object raised before the person"
+  },
+  "train": {
+    "pose": "active, directing effort",
+    "contact": "hands guide or hold the object",
+    "spatial": "person working with the object"
+  },
+  "turn": {
+    "pose": "wrist or body rotating",
+    "contact": "hand rotates the object",
+    "spatial": "object turned in front of the person"
+  },
+  "type on": {
+    "pose": "hands poised, fingers tapping",
+    "contact": "fingertips strike the keys",
+    "spatial": "object on a surface"
+  },
+  "walk": {
+    "pose": "upright, legs striding",
+    "contact": "little contact, accompanying",
+    "spatial": "person moving beside the object"
+  },
+  "wash": {
+    "pose": "bent over, hands scrubbing",
+    "contact": "hands and water rub the object",
+    "spatial": "object before or below the person"
+  },
+  "watch": {
+    "pose": "still, gaze fixed ahead",
+    "contact": "no contact, observing",
+    "spatial": "person facing the object at a distance"
+  },
+  "wave": {
+    "pose": "arm raised, hand swinging",
+    "contact": "hand holds or moves the object",
+    "spatial": "object lifted beside the head"
+  },
+  "wear": {
+    "pose": "object donned on the body",
+    "contact": "object rests against the skin or clothes",
+    "spatial": "object worn on the person"
+  },
+  "wield": {
+    "pose": "arm raised, gripping firmly",
+    "contact": "hands brandish the object",
+    "spatial": "object held out from the body"
+  },
+  "zip": {
+    "pose": "fingers pinching, pulling up",
+    "contact": "fingers draw the object's fastener",
+    "spatial": "object closed against the body"
+  }
+}
